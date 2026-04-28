@@ -2,6 +2,7 @@
 #define THREAD_H
 
 #include "def.h"
+#include "tun.h"
 #include <stdlib.h>
 #include <string.h>
 #include <pthread.h>

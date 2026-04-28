@@ -5,10 +5,11 @@
 void* send_thread(void* arg) //read from tun_dev and send to server
 {
 	ThreadParams* params = (ThreadParams*)arg;
-	int* pParam = (int*)params->param;
-	struct sockaddr_in* server = (struct sockaddr_in*)pParam[0];
-	int tun_fd = pParam[1];
-	int sockfd = pParam[2];
+	int* pParam = (int*)params;
+	struct sockaddr_in* server = *(struct sockaddr_in**)pParam;
+	int tun_fd = pParam[2];
+	int sockfd = pParam[3];
+	printf("thread tun_fd: %d, server_sockfd: %d\n", tun_fd, sockfd);
 	char packet[MAX_UDPPACK_SIZE];
 	int nread;
 	while(1) {
@@ -18,15 +19,16 @@ void* send_thread(void* arg) //read from tun_dev and send to server
 				continue;
 			}
 			else {
-				perror("exit\n");
+				printf("exit errno = %d\n", errno);
 				break;
 			}
 		}
 		else {
 			//ip packet send to server
+			print_ip_header(packet, nread);
 			struct iphdr* iph = (struct iphdr*)packet;
 			if (nread >= (int)sizeof(struct iphdr) && iph->version == 4) {
-				sendto(sockfd, packet, nread, 0, (struct sockaddr*)server, sizeof(server));
+				sendto(sockfd, packet, nread, 0, (struct sockaddr*)server, sizeof(*server));
 				printf("sended ip packet, size:%d\n", nread);
 			}
 		}
@@ -38,13 +40,13 @@ void* recv_thread(void* arg)
 	ThreadParams* params = (ThreadParams*)arg;
 	int* pParam = (int*)params->param;
 	int tun_fd = pParam[0];
-	int server_sockfd = pParam[1];
+	int client_sockfd = pParam[1];
 	char packet[MAX_UDPPACK_SIZE];
 	int nread;
-	struct sockaddr_in client;
-	socklen_t client_len = sizeof(client);
-	while (1) {
-		nread = recvfrom(server_sockfd, packet, sizeof(packet), 0, (struct sockaddr*)&client, &client_len);
+	struct sockaddr_in server;
+	socklen_t server_len = sizeof(server);
+	while (1) {//recieve from server
+		nread = recvfrom(client_sockfd, packet, sizeof(packet), 0, (struct sockaddr*)&server, &server_len);
 		write(tun_fd, packet, nread);
 	}	
 }

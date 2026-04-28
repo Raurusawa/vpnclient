@@ -8,14 +8,20 @@ int main(int argc, char* argv[])
 	}
 	char* ip = argv[1];
 	int port = atoi(argv[2]);
+	//first need to request an ip from server
+	//and get local ip
+	struct sockaddr_in local_IP;
+	char* tun_ip = get_ip_from_server(ip, port, &local_IP);
+	printf("get ip:%s\n", tun_ip);
 	//init udp socket
+	printf("init udp socket\n");
 	struct sockaddr_in server = init_udp_socket(ip, port);
 	int mysockfd = socket(PF_INET, SOCK_DGRAM, 0);
 	if (mysockfd < 0) {
 		perror("create mysockfd failed\n");
 		return 1;
 	}
-	if (bind(mysockfd, (struct sockaddr*)&server, sizeof(server)) < 0) {
+	if (bind(mysockfd, (struct sockaddr*)&local_IP, sizeof(server)) < 0) {
 		printf("bind mysockfd failed, errno = %d\n\n", errno);
 		return 1;
 	}
@@ -25,16 +31,17 @@ int main(int argc, char* argv[])
 		close(mysockfd);
 		return 1;
 	}
-	//first need to request an ip from server
-	char* tun_ip = get_ip_from_server(ip, port);	
 	//then client init its tun device
-	int tun_fd = init_tun_dev(TUN_DEV_NAME, tun_ip, TUN_NETMASK);
+	printf("init tun device\n");
+	char dev_name[IFNAMSIZ] = TUN_DEV_NAME;
+	int tun_fd = init_tun_dev(dev_name, tun_ip, TUN_NETMASK);
 	if (tun_fd < 0) {
 		perror("init_tun_dev failed\n");
 		close(mysockfd);
 		close(server_sockfd);
 		return 1;
 	}
+	printf("add_route\n");
 	int ret = add_route(TUN_DEV_NAME, SUBNET_ADDR, tun_ip, TUN_NETMASK);
 	if (ret < 0) {
 		perror("add_route failed\n");
@@ -48,17 +55,23 @@ int main(int argc, char* argv[])
 	//init part upon
 	ThreadParams paramA;
 	ThreadParams paramB;
-	int* pParam = (int*)paramA.param;
-	pParam[0] = (int)&server;
-	pParam[1] = tun_fd;
-	pParam[2] = mysockfd;
+	printf("starting send_thread\n");
+	int* pParam = (int*)&paramA;
+	*((struct sockaddr_in**)pParam) = &server;
+	pParam[2] = tun_fd;
+	pParam[3] = server_sockfd;
+	printf("tun_fd: %d, server_sockfd:%d\n", tun_fd, server_sockfd);
 	pthread_t sendThread = start_thread(send_thread, &paramA);
 
-	pParam = (int*)paramB.param;
+	printf("starting recv_thread\n");
+	pParam = (int*)&paramB;
 	pParam[0] = tun_fd;
-	pParam[1] = server_sockfd;
-	pthread_t recvThread = start_thread(recv_thread, &paramB);
-	
+	pParam[1] = mysockfd;
+	//pthread_t recvThread = start_thread(recv_thread, &paramB);
+	printf("running...\n");
+	while(1) {
+		sleep(1);
+	}
 		/*
 	while (1) {
 		int nread = read(tun_fd, packet, sizeof(packet));

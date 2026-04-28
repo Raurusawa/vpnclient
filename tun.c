@@ -4,25 +4,33 @@ int tun_alloc(char* dev_name, const int flags)	//return the opened tun device
 {
 	struct ifreq ifr;
 	int fd, err;
+	//printf("open\n");
 	if ((fd = open("/dev/net/tun", O_RDWR)) < 0) {
 		return -1;
 	}
+	//printf("memset\n");
 	memset(&ifr, 0, sizeof(ifr));
 	if (dev_name && *dev_name) { //check device name
+		//printf("strncpy\n");
 		strncpy(ifr.ifr_name, dev_name, IFNAMSIZ - 1);
 	}
+	//printf("ioctl\n");
 	ifr.ifr_flags = flags;		//IFF_TUN | IFF_NO_PI
 	err = ioctl(fd, TUNSETIFF, (void*)&ifr);
 	if (err < 0) {
 		close(fd);
 		return -1;
 	}
-	strcpy(dev_name, ifr.ifr_name);
+	//printf("strcpy %s %s\n", dev_name, ifr.ifr_name);
+	strncpy(dev_name, ifr.ifr_name, IFNAMSIZ);
+	//printf("return\n");
 	return fd;
 }
 
 int configure_interface(const char* ifname, const char* ip_str, const char* mask_str)
 {
+	printf("configure_interface running...\n");
+	printf("ifname:%s ip_str:%s mask_str:%s\n", ifname, ip_str, mask_str);
 	int sockfd;
 	struct ifreq ifr;
 	struct sockaddr_in* sin = (struct sockaddr_in*)&ifr.ifr_addr;
@@ -115,6 +123,7 @@ void print_ip_header(const unsigned char* packet, int len)
 
 int init_tun_dev(char* in_dev_name, const char* in_tun_ip, const char* in_tun_netmask)
 {
+	printf("init_tun_dev function running...\n");
 	int tun_fd;
 	tun_fd = tun_alloc(in_dev_name, IFF_TUN | IFF_NO_PI);
 	if (tun_fd < 0) {
@@ -125,6 +134,7 @@ int init_tun_dev(char* in_dev_name, const char* in_tun_ip, const char* in_tun_ne
 		die("configure_interface failed\n");
 	}
 	printf("Interface %s configured with IP %s/%s and UP\n", in_dev_name, in_tun_ip, in_tun_netmask);
+	return tun_fd;
 	/*
 	if (add_route(in_dev_name, "8.8.8.8", in_tun_ip) == 0) {
 		printf("Route added: 8.8.8.8 -> dev %s\n", in_dev_name);

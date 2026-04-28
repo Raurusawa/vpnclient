@@ -9,8 +9,8 @@
 #include <unistd.h>
 #include <string.h>
 
-struct sockaddr_in init_server_addr(char* server_ip, int port);
+struct sockaddr_in init_server_addr(const char* server_ip, const int port);
 int init_tcp_socket();
-char* get_ip_from_server(char* server_ip, int port);
+char* get_ip_from_server(const char* server_ip, const int port, struct sockaddr_in* local_IP);
 
 #endif
