@@ -12,6 +12,11 @@ int main(int argc, char* argv[])
 	//and get local ip
 	struct sockaddr_in local_IP;
 	char* tun_ip = get_ip_from_server(ip, port, &local_IP);
+	char buf[40];
+	local_IP.sin_family = AF_INET;
+	inet_ntop(AF_INET, &local_IP.sin_addr, buf, sizeof(buf));
+	printf("localIP: %s\n", buf);
+	local_IP.sin_port = htons(CLIENT_PORT);
 	printf("get ip:%s\n", tun_ip);
 	//init udp socket
 	printf("init udp socket\n");
@@ -21,10 +26,11 @@ int main(int argc, char* argv[])
 		perror("create mysockfd failed\n");
 		return 1;
 	}
-	if (bind(mysockfd, (struct sockaddr*)&local_IP, sizeof(server)) < 0) {
+	if (bind(mysockfd, (struct sockaddr*)&local_IP, sizeof(local_IP)) < 0) {
 		printf("bind mysockfd failed, errno = %d\n\n", errno);
 		return 1;
 	}
+	printf("mysockfd: %d\n", mysockfd);
 	int server_sockfd = socket(PF_INET, SOCK_DGRAM, 0);
 	if (server_sockfd < 0) {
 		perror("create server_sockfd failed\n");
@@ -67,7 +73,7 @@ int main(int argc, char* argv[])
 	pParam = (int*)&paramB;
 	pParam[0] = tun_fd;
 	pParam[1] = mysockfd;
-	//pthread_t recvThread = start_thread(recv_thread, &paramB);
+	pthread_t recvThread = start_thread(recv_thread, &paramB);
 	printf("running...\n");
 	while(1) {
 		sleep(1);

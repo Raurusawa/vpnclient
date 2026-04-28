@@ -38,7 +38,7 @@ void* send_thread(void* arg) //read from tun_dev and send to server
 void* recv_thread(void* arg)
 {
 	ThreadParams* params = (ThreadParams*)arg;
-	int* pParam = (int*)params->param;
+	int* pParam = (int*)params;
 	int tun_fd = pParam[0];
 	int client_sockfd = pParam[1];
 	char packet[MAX_UDPPACK_SIZE];
@@ -47,6 +47,7 @@ void* recv_thread(void* arg)
 	socklen_t server_len = sizeof(server);
 	while (1) {//recieve from server
 		nread = recvfrom(client_sockfd, packet, sizeof(packet), 0, (struct sockaddr*)&server, &server_len);
+		printf("recieve packet\n");
 		write(tun_fd, packet, nread);
 	}	
 }
